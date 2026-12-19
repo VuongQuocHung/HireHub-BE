@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 import { AccountRequest } from "../interfaces/request.interface";
 import Job from "../models/job.model";
 import City from "../models/city.model";
+import { findCityById } from "../helpers/city.helper";
 import CV from "../models/cv.model";
 import { sanitizeRichText } from "../helpers/sanitize-html.helper";
 
@@ -228,9 +229,7 @@ export const listJob = async (req: AccountRequest, res: Response) => {
 
     const dataFinal = [];
 
-    const city = await City.findOne({
-      _id: req.account.city
-    });
+    const city = await findCityById(req.account.city);
 
     for (const job of jobList) {
       const data = {
@@ -381,7 +380,16 @@ export const deleteJobDel = async (req: AccountRequest, res: Response) => {
 }
 
 export const list = async (req: AccountRequest, res: Response) => {
-  const find = {};
+  const find: { companyName?: { $regex: string; $options: string } } = {};
+
+  // Escape ký tự đặc biệt để input của người dùng không bị hiểu thành regex (tránh ReDoS)
+  const keyword = typeof req.query.keyword === "string" ? req.query.keyword.trim().slice(0, 100) : "";
+  if(keyword) {
+    find.companyName = {
+      $regex: keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i"
+    };
+  }
 
   let limitItems = 12;
   if(req.query.limitItems){
@@ -407,9 +415,7 @@ export const list = async (req: AccountRequest, res: Response) => {
   const companyListFinal = [];
 
   for(const item of companyList){
-    const city = await City.findOne({
-      _id: item.city
-    })
+    const city = await findCityById(item.city);
 
     const totalJob = await Job.countDocuments({
       companyId: item.id
@@ -472,9 +478,7 @@ export const detail = async (req: AccountRequest, res: Response) => {
 
     const jobsFinal = [];
 
-    const city = await City.findOne({
-      _id: companyDetail?.city
-    })
+    const city = await findCityById(companyDetail?.city);
     
     for(const item of jobs) {
       const itemFinal = {
